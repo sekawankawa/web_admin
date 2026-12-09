@@ -106,15 +106,7 @@ export function Icon({ name, size = 20, ...rest }) {
 export function Logo() {
   return (
     <div className="logo" aria-label="Wedding+">
-      <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
-        <path
-          d="M20 35C8 26 5 18 9.5 12.5 13 8.5 18 9.5 20 14c2-4.5 7-5.5 10.5-1.5C35 18 32 26 20 35z"
-          fill="none"
-          stroke="#c48884"
-          strokeWidth="1.8"
-        />
-        <path d="M13 22c2.5-3 5-3.5 7-1.5 2-2 4.5-1.5 7 1.5" fill="none" stroke="#d9b26a" strokeWidth="1.4" />
-      </svg>
+      <img src="/image 2.png" alt="" className="logo-img" />
       <span className="logo-text">
         wedding<span className="logo-plus">+</span>
       </span>
