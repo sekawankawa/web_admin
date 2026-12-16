@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { getVendor, listVendors, verifyVendor } from '../api/admin.js';
+import {
+  getVendor,
+  getVendorCatalog,
+  listVendors,
+  setVendorWo,
+  verifyVendor,
+} from '../api/admin.js';
+import Detail from '../components/Detail.jsx';
 import { Icon } from '../components/Icons.jsx';
 import {
   EmptyState,
@@ -31,7 +38,10 @@ export default function Vendors() {
   const [search, setSearch] = useState('');
   const q = useDebounce(search);
 
-  const { data, loading, error, reload } = useAsync(() => listVendors({ page, limit: 8, status, search: q }), [page, status, q]);
+  const { data, loading, error, reload } = useAsync(
+    () => listVendors({ page, limit: 8, status, search: q }),
+    [page, status, q]
+  );
 
   const setStatus = (value) => {
     setPage(1);
@@ -65,7 +75,13 @@ export default function Vendors() {
         <div className="toolbar">
           <div className="tabs" role="tablist">
             {TABS.map((t) => (
-              <button key={t.value} role="tab" aria-selected={status === t.value} className={`tab ${status === t.value ? 'tab-active' : ''}`} onClick={() => setStatus(t.value)}>
+              <button
+                key={t.value}
+                role="tab"
+                aria-selected={status === t.value}
+                className={`tab ${status === t.value ? 'tab-active' : ''}`}
+                onClick={() => setStatus(t.value)}
+              >
                 {t.label}
               </button>
             ))}
@@ -85,7 +101,9 @@ export default function Vendors() {
 
         {loading && <Spinner />}
         {error && <ErrorState message={error} onRetry={reload} />}
-        {data && data.data.length === 0 && <EmptyState title="Tidak ada mitra" text="Coba ubah filter atau kata kunci pencarian." />}
+        {data && data.data.length === 0 && (
+          <EmptyState title="Tidak ada mitra" text="Coba ubah filter atau kata kunci pencarian." />
+        )}
         {data && data.data.length > 0 && (
           <div className="table-wrap">
             <table className="table">
@@ -103,7 +121,9 @@ export default function Vendors() {
                 {data.data.map((v) => (
                   <tr key={v.id}>
                     <td>
-                      <p className="row-title">{v.storeName}</p>
+                      <p className="row-title">
+                        {v.storeName} {v.isWo && <span className="badge badge-active">WO</span>}
+                      </p>
                       <p className="muted small">{v.phone}</p>
                     </td>
                     <td>
@@ -145,10 +165,26 @@ export default function Vendors() {
 function VendorDetail({ id, onClose, onChanged }) {
   const toast = useToast();
   const { data: vendor, loading, error, reload } = useAsync(() => getVendor(id), [id]);
+  const catalog = useAsync(() => getVendorCatalog(id), [id]);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState('');
+
+  async function toggleWo() {
+    setBusy(true);
+    setFormError('');
+    try {
+      await setVendorWo(id, !vendor.isWo);
+      toast(vendor.isWo ? 'Tanda WO dilepas' : 'Mitra ditandai sebagai WO');
+      reload();
+      onChanged();
+    } catch (err) {
+      setFormError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(status) {
     setFormError('');
@@ -172,6 +208,11 @@ function VendorDetail({ id, onClose, onChanged }) {
   const footer =
     vendor && !rejecting ? (
       <>
+        {vendor.verificationStatus === 'active' && (
+          <button className="btn btn-outline" onClick={toggleWo} disabled={busy}>
+            {vendor.isWo ? 'Lepas Tanda WO' : 'Tandai sebagai WO'}
+          </button>
+        )}
         {vendor.verificationStatus !== 'rejected' && (
           <button className="btn btn-danger-outline" onClick={() => setRejecting(true)} disabled={busy}>
             Tolak
@@ -203,9 +244,18 @@ function VendorDetail({ id, onClose, onChanged }) {
           <div className="detail-head">
             <div>
               <h3>{vendor.storeName}</h3>
-              <p className="muted">{vendor.user?.name} · {vendor.user?.email}</p>
+              <p className="muted">
+                {vendor.user?.name} · {vendor.user?.email}
+              </p>
             </div>
-            <VendorStatusBadge status={vendor.verificationStatus} />
+            <div>
+              <VendorStatusBadge status={vendor.verificationStatus} />
+              {vendor.isWo && (
+                <span className="badge badge-active" style={{ marginLeft: 6 }}>
+                  WO
+                </span>
+              )}
+            </div>
           </div>
 
           {vendor.description && <p className="detail-desc">{vendor.description}</p>}
@@ -244,7 +294,9 @@ function VendorDetail({ id, onClose, onChanged }) {
                 <Icon name="star" size={15} /> Rating
               </dt>
               <dd>
-                {vendor.reviewCount ? `${Number(vendor.ratingAvg).toFixed(1)} (${vendor.reviewCount} ulasan)` : 'Belum ada ulasan'}
+                {vendor.reviewCount
+                  ? `${Number(vendor.ratingAvg).toFixed(1)} (${vendor.reviewCount} ulasan)`
+                  : 'Belum ada ulasan'}
               </dd>
             </div>
             <div>
@@ -266,13 +318,26 @@ function VendorDetail({ id, onClose, onChanged }) {
           {rejecting && (
             <label className="field">
               <span>Alasan penolakan</span>
-              <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Jelaskan alasan agar mitra dapat memperbaiki datanya" autoFocus />
+              <textarea
+                rows={3}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="Jelaskan alasan agar mitra dapat memperbaiki datanya"
+                autoFocus
+              />
             </label>
           )}
           {formError && (
             <p className="form-error" role="alert">
               {formError}
             </p>
+          )}
+
+          {catalog.data && (
+            <>
+              <h3>Layanan dan Paket</h3>
+              <Detail value={catalog.data} />
+            </>
           )}
         </>
       )}

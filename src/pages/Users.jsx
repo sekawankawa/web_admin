@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { listUsers, setUserActive } from '../api/admin.js';
+import Detail from '../components/Detail.jsx';
 import { Icon } from '../components/Icons.jsx';
 import {
   EmptyState,
   ErrorState,
+  Modal,
   Pagination,
   RoleBadge,
   Spinner,
@@ -29,9 +31,13 @@ export default function Users() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState('');
+  const [selected, setSelected] = useState(null);
   const q = useDebounce(search);
 
-  const { data, loading, error, reload } = useAsync(() => listUsers({ page, limit: 10, role, search: q }), [page, role, q]);
+  const { data, loading, error, reload } = useAsync(
+    () => listUsers({ page, limit: 10, role, search: q }),
+    [page, role, q]
+  );
 
   async function toggle(u) {
     setBusyId(u.id);
@@ -88,7 +94,12 @@ export default function Users() {
 
         {loading && <Spinner />}
         {error && <ErrorState message={error} onRetry={reload} />}
-        {data && data.data.length === 0 && <EmptyState title="Pengguna tidak ditemukan" text="Coba ubah filter atau kata kunci pencarian." />}
+        {data && data.data.length === 0 && (
+          <EmptyState
+            title="Pengguna tidak ditemukan"
+            text="Coba ubah filter atau kata kunci pencarian."
+          />
+        )}
         {data && data.data.length > 0 && (
           <div className="table-wrap">
             <table className="table">
@@ -99,6 +110,7 @@ export default function Users() {
                   <th>Lokasi</th>
                   <th>Bergabung</th>
                   <th>Aktif</th>
+                  <th>Aksi</th>
                 </tr>
               </thead>
               <tbody>
@@ -131,6 +143,11 @@ export default function Users() {
                         <span className="switch-knob" />
                       </button>
                     </td>
+                    <td>
+                      <button className="btn btn-outline" onClick={() => setSelected(u)}>
+                        Detail
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -139,6 +156,12 @@ export default function Users() {
         )}
         {data && <Pagination meta={data.meta} onPage={setPage} />}
       </section>
+
+      {selected && (
+        <Modal title="Detail Pengguna" onClose={() => setSelected(null)}>
+          <Detail value={selected} />
+        </Modal>
+      )}
     </>
   );
 }

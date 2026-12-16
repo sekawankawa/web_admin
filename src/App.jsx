@@ -10,6 +10,7 @@ import Categories from './pages/Categories.jsx';
 import Profile from './pages/Profile.jsx';
 import ForgotPassword from './pages/ForgotPassword.jsx';
 import ResetPassword from './pages/ResetPassword.jsx';
+import Records from './pages/Records.jsx';
 
 function Protected({ children }) {
   const { user } = useAuth();
@@ -36,6 +37,9 @@ export default function App() {
               <Route path="vendors" element={<Vendors />} />
               <Route path="users" element={<Users />} />
               <Route path="categories" element={<Categories />} />
+              <Route path="deals" element={<Records key="deals" type="deals" />} />
+              <Route path="reviews" element={<Records key="reviews" type="reviews" />} />
+              <Route path="audit" element={<Records key="audit" type="audit" />} />
               <Route path="profile" element={<Profile />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

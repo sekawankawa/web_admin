@@ -1,16 +1,3 @@
-// Semua pemanggilan API admin ada di sini. Path dan parameter mengikuti backend-wedding-:
-//   POST   /auth/login | /auth/logout
-//   GET    /admin/stats
-//   GET    /admin/vendors?page&limit&status&search      GET /admin/vendors/:id
-//   PATCH  /admin/vendors/:id/verify   { status: 'active'|'rejected', rejectionReason? }
-//   GET    /admin/users?page&limit&role&search
-//   PATCH  /admin/users/:id/active     { isActive }
-//   GET/POST /service-categories       PATCH/DELETE /service-categories/:id
-//   GET/PATCH /users/me   POST /users/me/avatar   PATCH /users/me/password
-//   POST   /auth/forgot-password | /auth/reset-password
-//   GET    /notifications   /notifications/unread-count   PATCH /notifications/read-all | /:id/read
-// Dengan VITE_USE_MOCK=true, semua fungsi memakai data dummy di memori.
-
 import { request, USE_MOCK, ApiError, session } from './client.js';
 import { mockAdmin, mockVendors, mockUsers, mockCategories } from '../mock/data.js';
 
@@ -18,8 +5,10 @@ const vendors = mockVendors.map((v) => ({ ...v, user: { ...v.user } }));
 const users = mockUsers.map((u) => ({ ...u }));
 const categories = mockCategories.map((c) => ({ ...c }));
 
-const delay = (value, ms = 350) => new Promise((resolve) => setTimeout(() => resolve(structuredClone(value)), ms));
-const fail = (message, status = 400) => new Promise((_, reject) => setTimeout(() => reject(new ApiError(message, status)), 350));
+const delay = (value, ms = 350) =>
+  new Promise((resolve) => setTimeout(() => resolve(structuredClone(value)), ms));
+const fail = (message, status = 400) =>
+  new Promise((_, reject) => setTimeout(() => reject(new ApiError(message, status)), 350));
 
 function paginate(list, page = 1, limit = 10) {
   const total = list.length;
@@ -60,7 +49,9 @@ export async function getStats() {
     const usersByRole = {};
     users.forEach((u) => (usersByRole[u.role] = (usersByRole[u.role] || 0) + 1));
     const vendorsByStatus = {};
-    vendors.forEach((v) => (vendorsByStatus[v.verificationStatus] = (vendorsByStatus[v.verificationStatus] || 0) + 1));
+    vendors.forEach(
+      (v) => (vendorsByStatus[v.verificationStatus] = (vendorsByStatus[v.verificationStatus] || 0) + 1)
+    );
     return delay({ usersByRole, vendorsByStatus });
   }
   return request('/admin/stats');
@@ -71,7 +62,14 @@ export async function listVendors({ page = 1, limit = 10, status, search } = {})
   if (USE_MOCK) {
     let list = vendors;
     if (status) list = list.filter((v) => v.verificationStatus === status);
-    if (search) list = list.filter((v) => includes(v.storeName, search) || includes(v.city, search) || includes(v.user.email, search));
+    if (search) {
+      list = list.filter(
+        (v) =>
+          includes(v.storeName, search) ||
+          includes(v.city, search) ||
+          includes(v.user?.email, search)
+      );
+    }
     return delay(paginate(list, page, limit));
   }
   return request('/admin/vendors', { params: { page, limit, status, search } });
@@ -90,7 +88,9 @@ export async function verifyVendor(id, { status, rejectionReason }) {
     const v = vendors.find((x) => x.id === id);
     if (!v) return fail('Mitra tidak ditemukan', 404);
     if (v.verificationStatus === status) return fail(`Mitra sudah berstatus ${status}`, 409);
-    if (status === 'rejected' && !rejectionReason?.trim()) return fail('Alasan penolakan harus berupa teks');
+    if (status === 'rejected' && !rejectionReason?.trim()) {
+      return fail('Alasan penolakan harus berupa teks');
+    }
     v.verificationStatus = status;
     v.rejectionReason = status === 'rejected' ? rejectionReason : null;
     v.verifiedAt = new Date().toISOString();
@@ -99,6 +99,16 @@ export async function verifyVendor(id, { status, rejectionReason }) {
   }
   const body = status === 'rejected' ? { status, rejectionReason } : { status };
   return request(`/admin/vendors/${id}/verify`, { method: 'PATCH', body });
+}
+
+export async function setVendorWo(id, isWo) {
+  if (USE_MOCK) {
+    const v = vendors.find((x) => x.id === id);
+    if (!v) return fail('Mitra tidak ditemukan', 404);
+    v.isWo = isWo;
+    return delay({ id: v.id, storeName: v.storeName, isWo });
+  }
+  return request(`/admin/vendors/${id}/wo`, { method: 'PATCH', body: { isWo } });
 }
 
 // ---------- User ----------
@@ -131,8 +141,15 @@ export async function listCategories() {
 
 export async function createCategory(dto) {
   if (USE_MOCK) {
-    if (categories.some((c) => c.name.toLowerCase() === dto.name.toLowerCase())) return fail('Nama kategori sudah digunakan', 409);
-    const item = { id: `c-${Date.now()}`, name: dto.name, icon: dto.icon || null, sortOrder: dto.sortOrder ?? categories.length + 1 };
+    if (categories.some((c) => c.name.toLowerCase() === dto.name.toLowerCase())) {
+      return fail('Nama kategori sudah digunakan', 409);
+    }
+    const item = {
+      id: `c-${Date.now()}`,
+      name: dto.name,
+      icon: dto.icon || null,
+      sortOrder: dto.sortOrder ?? categories.length + 1,
+    };
     categories.push(item);
     return delay(item);
   }
@@ -182,7 +199,9 @@ export async function updateProfile(values) {
   const allowed = ['name', 'nickname', 'phone', 'birthDate', 'gender', 'city', 'province'];
   const dto = {};
   allowed.forEach((k) => {
-    if (values[k] !== undefined && values[k] !== null && String(values[k]).trim() !== '') dto[k] = String(values[k]).trim();
+    if (values[k] !== undefined && values[k] !== null && String(values[k]).trim() !== '') {
+      dto[k] = String(values[k]).trim();
+    }
   });
   if (USE_MOCK) {
     Object.assign(profile, dto);
@@ -203,32 +222,55 @@ export async function uploadAvatar(file) {
 
 export async function changePassword({ oldPassword, newPassword, confirmPassword }) {
   if (USE_MOCK) {
-    if (oldPassword !== mockPassword && oldPassword !== 'password123') return fail('Password lama tidak sesuai');
-    if (newPassword !== confirmPassword) return fail('Konfirmasi password tidak sama dengan password baru');
+    if (oldPassword !== mockPassword && oldPassword !== 'password123') {
+      return fail('Password lama tidak sesuai');
+    }
+    if (newPassword !== confirmPassword) {
+      return fail('Konfirmasi password tidak sama dengan password baru');
+    }
     mockPassword = newPassword;
     return delay(null);
   }
-  return request('/users/me/password', { method: 'PATCH', body: { oldPassword, newPassword, confirmPassword } });
+  return request('/users/me/password', {
+    method: 'PATCH',
+    body: { oldPassword, newPassword, confirmPassword },
+  });
 }
 
 // ---------- Lupa / reset password (publik) ----------
 export async function forgotPassword(email) {
-  if (USE_MOCK) return delay({ message: 'Jika email terdaftar, instruksi reset password telah dikirim' });
+  if (USE_MOCK) {
+    return delay({ message: 'Jika email terdaftar, instruksi reset password telah dikirim' });
+  }
   return request('/auth/forgot-password', { method: 'POST', body: { email }, auth: false });
 }
 
 export async function resetPassword({ token, newPassword, confirmPassword }) {
   if (USE_MOCK) {
-    if (newPassword !== confirmPassword) return fail('Konfirmasi password tidak sama dengan password baru');
+    if (newPassword !== confirmPassword) {
+      return fail('Konfirmasi password tidak sama dengan password baru');
+    }
     if (!token) return fail('Token tidak valid atau sudah kedaluwarsa');
     return delay({ message: 'Password berhasil diubah. Silakan login kembali' });
   }
-  return request('/auth/reset-password', { method: 'POST', body: { token, newPassword, confirmPassword }, auth: false });
+  return request('/auth/reset-password', {
+    method: 'POST',
+    body: { token, newPassword, confirmPassword },
+    auth: false,
+  });
 }
 
 // ---------- Notifikasi ----------
 const notifications = [
-  { id: 'n-1', type: 'system', title: 'Selamat datang di panel admin', body: 'Notifikasi untuk admin akan tampil di sini.', data: null, isRead: false, createdAt: new Date(Date.now() - 3600000).toISOString() },
+  {
+    id: 'n-1',
+    type: 'system',
+    title: 'Selamat datang di panel admin',
+    body: 'Notifikasi untuk admin akan tampil di sini.',
+    data: null,
+    isRead: false,
+    createdAt: new Date(Date.now() - 3600000).toISOString(),
+  },
 ];
 
 export async function listNotifications({ page = 1, limit = 10 } = {}) {
@@ -257,3 +299,17 @@ export async function markAllNotificationsRead() {
   }
   return request('/notifications/read-all', { method: 'PATCH' });
 }
+
+// ---------- Moderasi & Audit ----------
+const emptyPage = () => delay(paginate([]));
+const get = (path, params) => (USE_MOCK ? emptyPage() : request(path, { params }));
+
+export const listDeals = (p) => get('/admin/deals', p);
+export const getDeal = (id) => get(`/admin/deals/${id}`);
+export const listReviews = (p) => get('/admin/reviews', p);
+export const listAuditLogs = (p) => get('/admin/audit-logs', p);
+export const getVendorCatalog = (id) => get(`/admin/vendors/${id}/catalog`);
+export const deleteReview = (id, reason) =>
+  USE_MOCK ? delay(null) : request(`/admin/reviews/${id}`, { method: 'DELETE', params: { reason } });
+export const resetUserPassword = (id, newPassword) =>
+  USE_MOCK ? delay(null) : request(`/admin/users/${id}/password`, { method: 'PATCH', body: { newPassword } });

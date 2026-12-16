@@ -13,6 +13,9 @@ const NAV = [
   { to: '/users', label: 'Pengguna', icon: 'users' },
   { to: '/categories', label: 'Kategori Layanan', icon: 'tag' },
   { to: '/profile', label: 'Profil Saya', icon: 'user' },
+  { to: '/deals', label: 'Transaksi', icon: 'tag' },
+  { to: '/reviews', label: 'Ulasan', icon: 'users' },
+  { to: '/audit', label: 'Audit Log', icon: 'dashboard' },
 ];
 
 export default function Layout() {
