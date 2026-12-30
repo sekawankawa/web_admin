@@ -311,5 +311,25 @@ export const listAuditLogs = (p) => get('/admin/audit-logs', p);
 export const getVendorCatalog = (id) => get(`/admin/vendors/${id}/catalog`);
 export const deleteReview = (id, reason) =>
   USE_MOCK ? delay(null) : request(`/admin/reviews/${id}`, { method: 'DELETE', params: { reason } });
-export const resetUserPassword = (id, newPassword) =>
-  USE_MOCK ? delay(null) : request(`/admin/users/${id}/password`, { method: 'PATCH', body: { newPassword } });
+export async function getTrends(months = 6) {
+  if (USE_MOCK) {
+    const now = new Date();
+    return delay(
+      Array.from({ length: months }, (_, i) => {
+        const d = new Date(now.getFullYear(), now.getMonth() - (months - 1 - i), 1);
+        return {
+          month: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+          newUsers: 4 + ((i * 3) % 7),
+          newVendors: 1 + ((i * 2) % 4),
+          vendorsApproved: 1 + (i % 3),
+          deals: 2 + ((i * 5) % 9),
+          dealsConfirmed: 1 + ((i * 3) % 6),
+          confirmedValue: (1 + ((i * 3) % 6)) * 12000000,
+          reviews: i % 4,
+          averageRating: 4.5,
+        };
+      })
+    );
+  }
+  return request('/admin/stats/trends', { params: { months } });
+}

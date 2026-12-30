@@ -27,12 +27,13 @@ Jalankan backend (`npm run migration:run`, `npm run seed`, lalu `npm run start:d
 | Halaman | Endpoint |
 |---|---|
 | Login | `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout` |
-| Ringkasan | `GET /admin/stats`, `GET /admin/vendors?status=pending` |
-| Verifikasi Mitra | `GET /admin/vendors`, `GET /admin/vendors/:id`, `PATCH /admin/vendors/:id/verify` |
+| Ringkasan (kartu statistik dan grafik tren 6 bulan) | `GET /admin/stats`, `GET /admin/stats/trends`, `GET /admin/vendors?status=pending` |
+| Verifikasi Mitra (termasuk penanda WO dan katalog vendor) | `GET /admin/vendors`, `GET /admin/vendors/:id`, `GET /admin/vendors/:id/catalog`, `PATCH /admin/vendors/:id/verify`, `PATCH /admin/vendors/:id/wo` |
 | Pengguna | `GET /admin/users`, `PATCH /admin/users/:id/active` |
 | Kategori Layanan | `GET/POST /service-categories`, `PATCH/DELETE /service-categories/:id` |
+| Transaksi | `GET /admin/deals`, `GET /admin/deals/:id` |
+| Ulasan (moderasi) | `GET /admin/reviews`, `DELETE /admin/reviews/:id?reason=...` |
+| Audit Log | `GET /admin/audit-logs` |
 | Profil Saya | `GET/PATCH /users/me`, `POST /users/me/avatar`, `PATCH /users/me/password` |
 | Lupa / Reset Password | `POST /auth/forgot-password`, `POST /auth/reset-password` (route `/forgot-password`, `/reset-password?token=...`) |
 | Lonceng notifikasi | `GET /notifications`, `GET /notifications/unread-count`, `PATCH /notifications/read-all`, `PATCH /notifications/:id/read` |
-
-Semua pemanggilan ada di `src/api/admin.js`; data dummy di `src/mock/data.js`.
